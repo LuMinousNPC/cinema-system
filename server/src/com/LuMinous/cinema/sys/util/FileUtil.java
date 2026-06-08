@@ -25,7 +25,6 @@ public class FileUtil {
      * 保存给定的列表数据至给定的路径文件中
      * @param dataList  列表数据
      * @param path      路径
-     * @return
      * @param <T>       不清楚列表中数据类型，因此使用泛型
      */
     public static <T> boolean saveData(List<T> dataList, String path) {
@@ -48,7 +47,6 @@ public class FileUtil {
     /**
      * 从给定路径的文件中读取数据
      * @param path  路径
-     * @return
      * @param <T>   不清楚文件中存储数据是什么类型，因此使用泛型
      */
     public static <T> List<T> readData(String path) {

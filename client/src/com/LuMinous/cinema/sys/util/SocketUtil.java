@@ -17,7 +17,6 @@ public class SocketUtil {
     /**
      * 向服务器端发送消息
      * @param msg   消息
-     * @return
      * @param <T>   不确定发送消息携带的数据类型，因此使用泛型
      * @param <V>   不确定接受的数据类型，因此使用泛型
      */
@@ -38,7 +37,6 @@ public class SocketUtil {
             InputStream is = client.getInputStream();
             //将输入流包装为对象输入流
             ObjectInputStream ois = new ObjectInputStream(is);
-
             V result = (V) ois.readObject();
             //信息读取完毕
             client.shutdownInput();

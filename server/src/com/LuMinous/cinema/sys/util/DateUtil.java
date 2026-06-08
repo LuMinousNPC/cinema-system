@@ -37,18 +37,15 @@ public class DateUtil {
      * @param plan2
      * @return
      */
-    public static Boolean isConflictPlan(FilmPlan plan1,FilmPlan plan2){
+    public static Boolean isConflictPlan(FilmPlan plan1, FilmPlan plan2){
         Date begin1 = plan1.getBegin();
         Date begin2 = plan2.getBegin();
-
         Date end1 = plan1.getEnd();
         Date end2 = plan2.getEnd();
-        //同一个影厅
-        if(plan1.getFilmHall().getId().equals(plan2.getFilmHall().getId())){
-            boolean case1 = begin2.before(begin1) && end2.after(begin1) && end2.before(end1);
-            boolean case2 = begin2.after(begin1) && begin2.before(end2) && end2.before(end1);
-            boolean case3 = begin2.after(begin1) && begin2.before(end2) && end2.after(end1);
-            return  case1 || case2 || case3;
+        
+        if (plan1.getFilmHall().getId().equals(plan2.getFilmHall().getId())) {
+            boolean notOverlap = end2.before(begin1) || begin2.after(end1);
+            return !notOverlap;
         }
         return false;
     }

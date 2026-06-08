@@ -31,6 +31,11 @@ Thumbs.db
 # Log files
 *.log
 
+# Excluded documentation files
+AI生成PPT提示词.md
+影院管理系统项目报告.md
+影院管理系统-项目汇报方案.md
+
 # Maven/Gradle
 pom.xml.tag
 pom.xml.releaseBackup

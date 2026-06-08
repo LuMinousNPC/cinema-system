@@ -3,609 +3,358 @@ package com.LuMinous.cinema.sys.action;
 import com.LuMinous.cinema.sys.entity.*;
 import com.LuMinous.cinema.sys.message.Message;
 import com.LuMinous.cinema.sys.util.IdGenerator;
-import com.LuMinous.cinema.sys.util.InputUtil;
 import com.LuMinous.cinema.sys.util.SocketUtil;
 
 import java.util.*;
 
 /**
- * 用户行为
+ * 用户业务动作类
+ * 重构说明：已从命令行交互改为纯业务逻辑方法，移除 InputUtil 和 println
+ * 所有方法改为接受参数并返回结果，由 Swing UI 层调用
  */
 public class UserAction {
 
     /**
-     * 注册
+     * 用户注册
+     * @param username 用户名
+     * @param password 密码
+     * @param securityCode 安全码（用于找回密码）
+     * @return 1=成功, -1=账号已存在, 0=失败
      */
-    public static void register(){
-        String username = InputUtil.getInputText("请输入账号：");
-
-        String password = InputUtil.getInputText("请输入密码：");
-
-        String securityCode = InputUtil.getInputText("请输入安全码，用于账号找回：");
-
-        User user = new User(username,password,securityCode);
-        Message<User> msg = new Message<>("register",user);
+    public static int register(String username, String password, String securityCode) {
+        User user = new User(username, password, securityCode);
+        Message<User> msg = new Message<>("register", user);
         Integer result = SocketUtil.sendMessage(msg);
-        if(result != null && result == 1 ){
-            System.out.println("注册成功");
-        } else if (result != null && result == -1) {
-            System.out.println("账号已被注册");
-        } else {
-            System.out.println("注册失败，请稍后重试");
-        }
+        return result == null ? 0 : result;
     }
 
     /**
-     * 登录
+     * 用户登录
+     * @param username 用户名
+     * @param password 密码
+     * @return 包含 process 和 user 的 Map；process: 1=成功, 0=密码错误, -1=账号不存在, -2=账号冻结
      */
-    public static Map<String,Object> login(){
-        String username = InputUtil.getInputText("请输入账号：");
-        String password = InputUtil.getInputText("请输入密码：");
-        User user = new User(username,password,null);
-        Message<User> msg = new Message<>("login",user);
+    public static Map<String, Object> login(String username, String password) {
+        User user = new User(username, password, null);
+        Message<User> msg = new Message<>("login", user);
         return SocketUtil.sendMessage(msg);
     }
 
     /**
      * 找回密码
+     * @param username 用户名
+     * @param securityCode 安全码
+     * @return 密码字符串，null 表示安全码错误
      */
-    public static void getPasswordBack(){
-        String username = InputUtil.getInputText("请输入账号：");
-        String securityCode = InputUtil.getInputText("请输入安全码：");
-        User user = new User(username,null,securityCode);
-        Message<User> msg = new Message<>("getPasswordBack",user);
-        String result = SocketUtil.sendMessage(msg);
-        if(result == null ){
-            System.out.println("安全码不正确，请重试");
-        }else {
-            System.out.println("您的密码为：" + result);
-        }
+    public static String getPasswordBack(String username, String securityCode) {
+        User user = new User(username, null, securityCode);
+        Message<User> msg = new Message<>("getPasswordBack", user);
+        return SocketUtil.sendMessage(msg);
     }
 
     /**
-     * 申请解冻
+     * 提交解冻申请
+     * @param username 用户名
+     * @param reason 解冻理由
+     * @return 1=成功, -1=账号未冻结, 0=失败
      */
-    public static void unfrozenApply(){
-        String username = InputUtil.getInputText("请输入账号：");
-        String reason = InputUtil.getInputText("请输入理由：");
-        UnfrozenApply apply = new UnfrozenApply(IdGenerator.generateId(10),username,reason);
-        Message<UnfrozenApply> msg = new Message<>("unfrozenApply",apply);
+    public static int unfrozenApply(String username, String reason) {
+        UnfrozenApply apply = new UnfrozenApply(IdGenerator.generateId(10), username, reason);
+        Message<UnfrozenApply> msg = new Message<>("unfrozenApply", apply);
         Integer result = SocketUtil.sendMessage(msg);
-        if(result == null || result == 0){//发送失败
-            System.out.println("申请发送失败，请稍后重试");
-        } else if (result == 1) {
-            System.out.println("解冻申请发送成功");
-        }else {
-            System.out.println("账号未被冻结，无需申请");
-        }
-
+        return result == null ? 0 : result;
     }
 
     /**
-     * 退出
+     * 获取所有订单（管理员用）
+     * @return 订单列表，null 表示失败
      */
-    public static void quit(){
-        System.out.println("感谢使用影院选票系统");
-        System.exit(0);
+    public static List<Order> getOrderList() {
+        Message<String> msg = new Message<>("getOrderList", null);
+        return SocketUtil.sendMessage(msg);
     }
 
     /**
-     * 查看订单
+     * 获取指定用户的订单
+     * @param username 用户名
+     * @return 用户订单列表，null 表示失败
      */
-    public static void getOrderList(){
-        Message<String> msg = new Message<>("getOrderList",null);
-        List<Order> orders = SocketUtil.sendMessage(msg);
-        if(orders == null || orders.isEmpty()){
-            System.out.println("当前并无订单信息");
-        }else {
-            System.out.println("订单编号\t\t\t影片名称\t开始时间\t\t\t\t结束时间\t\t\t\t座位信息\t\t订单用户\t订单状态");
-            orders.forEach(System.out::println);
-        }
-    }
-
-    /**
-     * 查看用户订单
-     */
-    public static void getUserOrderList(String username){
-        Message<String> msg = new Message<>("getUserOrderList",username);
-        List<Order> orders = SocketUtil.sendMessage(msg);
-        if(orders == null || orders.isEmpty()){
-            System.out.println("当前并无订单信息");
-        }else {
-            System.out.println("订单编号\t\t\t影片名称\t开始时间\t\t\t\t结束时间\t\t\t\t座位信息\t\t订单用户\t订单状态");
-            orders.forEach(System.out::println);
-        }
-
+    public static List<Order> getUserOrderList(String username) {
+        Message<String> msg = new Message<>("getUserOrderList", username);
+        return SocketUtil.sendMessage(msg);
     }
 
     /**
      * 取消订单
+     * @param orderId 订单编号
+     * @return 1=提交成功, -1=订单不存在, -2=订单状态不允许取消, 0=失败
      */
-    public static void canselOrder(){
-        String orderId = InputUtil.getInputText("请输入订单编号：");
-        Message<String> msg = new Message<>("canselOrder",orderId);
+    public static int cancelOrder(String orderId) {
+        Message<String> msg = new Message<>("canselOrder", orderId);
         Integer result = SocketUtil.sendMessage(msg);
-        if(result == null || result == 0){
-            System.out.println("订单取消失败，请稍后重试");
-        } else if (result == 1) {
-            System.out.println("订单取消申请已发送");
-        }else if  (result == -1){
-            System.out.println("未找到与\"" + orderId + "\"相关的订单");
-        }else {
-            System.out.println("订单正在取消中或者已退订");
-        }
-
+        return result == null ? 0 : result;
     }
 
     /**
-     * 审核订单
+     * 获取待审核订单列表
+     * @return 待审核订单列表
      */
-    public static void auditOrder(){
-        Message<Integer> msg = new Message<>("getOrderList",0);
-        List<Order> orders = SocketUtil.sendMessage(msg);
-        if(orders == null || orders.isEmpty()){
-            System.out.println("当前并无可审核订单");
-        }else {
-            System.out.println("订单编号\t\t\t影片名称\t开始时间\t\t\t\t结束时间\t\t\t\t座位信息\t\t订单用户\t订单状态");
-            orders.forEach(System.out::println);
-            while (true){
-                String orderId = InputUtil.getInputText("请输入订单编号：");
-                boolean exists = orders.stream().anyMatch(order -> order.getId().equals(orderId));
-                if(exists){
-                    Message<String> auditMsg = new Message<>("updateOrder",orderId);
-                    Integer result = SocketUtil.sendMessage(auditMsg);
-                    if(result == null || result == 0){
-                        System.out.println("审核失败，请稍后重试");
-                    }else {
-                        System.out.println("审核成功");
-                    }
-                    break;
-                }else {
-                    System.out.println("订单编号输入有误");
-                }
-            }
-
-        }
-
-
+    public static List<Order> getPendingOrderList() {
+        Message<Integer> msg = new Message<>("getOrderList", 0);
+        return SocketUtil.sendMessage(msg);
     }
 
     /**
-     * 在线订座
+     * 审核订单（管理员）
+     * @param orderId 订单编号
+     * @return 1=成功, 0=失败
      */
-    public static void orderSeatOnline(String username){
-        Message<String> msg = new Message<>("getFilmPlanList",null);
-        List<FilmPlan> plans = SocketUtil.sendMessage(msg);
-        if(plans == null || plans.size() == 0){
-            System.out.println("暂无影票售卖");
-        }else{
-            System.out.println("============================");
-            System.out.println("播放计划编号\t\t影片名称\t影片描述\t影厅名称\t开始时间\t\t\t\t结束时间\t\t\t\t余票");
-            plans.forEach(System.out::println);
-            while(true){
-                String planId = InputUtil.getInputText("请输入播放计划编号：");
-                Optional<FilmPlan> opt = plans.stream().filter(plan -> plan.getId().equals(planId)).findFirst();
-                if(opt.isPresent()){
-                    FilmPlan plan = opt.get();
-                    FilmHall hall = plan.getFilmHall();
-                    if(hall.getRestTicket()>0){
-                        hall.showSeats();
-                        while(true){
-                            int row = InputUtil.getInputInteger("请输入排号：",0,hall.getTotalRow()-1);
-                            int col = InputUtil.getInputInteger("请输入列号：",0,hall.getTotalCol()-1);
-
-                            if(hall.hasOwner(row,col)){//如果座位已经售卖
-                                System.out.println("座位：第"+row + "排 第" +col+"列已售卖");
-                            }else {
-                                Map<String,Object> map = new HashMap<>();
-                                map.put("planId",planId);
-                                map.put("row",row);
-                                map.put("col",col);
-                                map.put("username",username);
-                                Message<Map<String,Object>> orderMsg = new Message<>("orderSeatOnline",map);
-                                Integer result = SocketUtil.sendMessage(orderMsg);
-                                if(result == null || result == 0){
-                                    System.out.println("座位订购失败，请稍后再试");
-                                }else {
-                                    System.out.println("座位订购成功");
-                                }
-                                break;
-
-
-                            }
-                        }
-                    }else {
-                        System.out.println("所选场次影票已售完");
-                    }
-                    break;
-
-                }else {
-                    System.out.println("播放计划输入有误，请重新输入");
-                }
-            }
-        }
-
-
+    public static int auditOrder(String orderId) {
+        Message<String> msg = new Message<>("updateOrder", orderId);
+        Integer result = SocketUtil.sendMessage(msg);
+        return result == null ? 0 : result;
     }
 
     /**
-     * 查看影片
+     * 在线选座购票
+     * @param planId 播放计划编号
+     * @param row 座位排号
+     * @param col 座位列号
+     * @param username 用户名
+     * @return 1=成功, 0=失败
      */
-    public static void getFilmList(){
+    public static int orderSeatOnline(String planId, int row, int col, String username) {
+        Map<String, Object> map = new HashMap<>();
+        map.put("planId", planId);
+        map.put("row", row);
+        map.put("col", col);
+        map.put("username", username);
+        Message<Map<String, Object>> msg = new Message<>("orderSeatOnline", map);
+        Integer result = SocketUtil.sendMessage(msg);
+        return result == null ? 0 : result;
+    }
 
-        System.out.println("============================");
-        System.out.println("1.查看所有影片");
-        System.out.println("2.搜索影片");
-        System.out.println("3.返回");
-        int index = InputUtil.getInputInteger("请输入菜单编号：",1,3);
-        System.out.println("============================");
-        Message<String> msg;
-        String name = "";
-        if(index == 1){
-            msg = new Message<>("getFilmList",null);
-        } else if (index == 2) {
-            name = InputUtil.getInputText("请输入影片名称：");
-            msg = new Message<>("getFilmList",name);
-        }else return;
-        List<Film> films = SocketUtil.sendMessage(msg);
-        if(films == null || films.isEmpty()){
-            if(index == 1){
-                System.out.println("当前没有任何电影");
-            }else{
-                System.out.println("未找到与\"" + name + "\"相关的影片信息");
-            }
-        }else {
-            System.out.println("============================");
-            System.out.println("影片编号\t\t\t影片名称\t导演\t影片描述");
-            films.forEach(System.out::println);
-        }
-
+    /**
+     * 获取影片列表（支持搜索）
+     * @param name 影片名称（null 或空表示查询全部）
+     * @return 影片列表
+     */
+    public static List<Film> getFilmList(String name) {
+        Message<String> msg = new Message<>("getFilmList", name);
+        return SocketUtil.sendMessage(msg);
     }
 
     /**
      * 添加影片
+     * @param name 影片名称
+     * @param producer 导演
+     * @param description 影片描述
+     * @return 1=成功, 0=失败
      */
-    public static void addFilm(){
-        String name = InputUtil.getInputText("请输入影片名称：");
-        String producer = InputUtil.getInputText("请输入导演：");
-        String description = InputUtil.getInputText("请输入影片描述：");
-        Film film = new Film(IdGenerator.generateId(10) ,name,producer,description);
-        Message<Film> msg = new Message<>("addFilm",film);
+    public static int addFilm(String name, String producer, String description) {
+        Film film = new Film(IdGenerator.generateId(10), name, producer, description);
+        Message<Film> msg = new Message<>("addFilm", film);
         Integer result = SocketUtil.sendMessage(msg);
-        if(result == null || result == 0){
-            System.out.println("添加失败，请稍后重试");
-        }else {
-            System.out.println("添加成功");
-        }
-
+        return result == null ? 0 : result;
     }
 
     /**
-     * 修改影片
+     * 修改影片信息
+     * @param id 影片编号
+     * @param name 新影片名称
+     * @param producer 新导演
+     * @param description 新描述
+     * @return 1=成功, -1=影片不存在, 0=失败
      */
-    public static void updateFilm(){
-        String id = InputUtil.getInputText("请输入影片编号：");
-        String name = InputUtil.getInputText("请输入修改后的影片名称：");
-        String producer = InputUtil.getInputText("请输入修改后的导演：");
-        String description = InputUtil.getInputText("请输入修改后的影片描述：");
-        Film film = new Film(id ,name,producer,description);
-        Message<Film> msg = new Message<>("updateFilm",film);
+    public static int updateFilm(String id, String name, String producer, String description) {
+        Film film = new Film(id, name, producer, description);
+        Message<Film> msg = new Message<>("updateFilm", film);
         Integer result = SocketUtil.sendMessage(msg);
-        if(result == null || result == 0){
-            System.out.println("修改失败，请稍后重试");
-        } else if (result == 1) {
-            System.out.println("修改成功");
-        }else {
-            System.out.println("未找到与\"" + id +"\"相关的影片信息");
-        }
+        return result == null ? 0 : result;
     }
 
     /**
      * 删除影片
+     * @param id 影片编号
+     * @return 1=成功, -1=影片不存在, 0=失败
      */
-    public static void deleteFilm(){
-        String id = InputUtil.getInputText("请输入影片编号：");
-        Message<String> msg = new Message<>("deleteFilm",id);
+    public static int deleteFilm(String id) {
+        Message<String> msg = new Message<>("deleteFilm", id);
         Integer result = SocketUtil.sendMessage(msg);
-        if(result == null || result == 0){
-            System.out.println("删除失败，请稍后重试");
-        } else if (result == 1) {
-            System.out.println("删除成功");
-        }else {
-            System.out.println("未找到与\"" + id +"\"相关的影片信息");
-        }
-
-
+        return result == null ? 0 : result;
     }
 
     /**
-     * 查看影厅
+     * 获取所有影厅列表
+     * @return 影厅列表
      */
-    public static void getFilmHallList(){
-        Message<String> msg = new Message<>("getFilmHallList",null);
-        List<FilmHall> halls = SocketUtil.sendMessage(msg);
-        if(halls == null || halls.isEmpty()){
-            System.out.println("暂无影厅信息");
-        }else {
-            System.out.println("============================");
-            System.out.println("影厅编号\t\t\t影厅名称\t座位数");
-            halls.forEach(System.out::println);
-        }
-
+    public static List<FilmHall> getFilmHallList() {
+        Message<String> msg = new Message<>("getFilmHallList", null);
+        return SocketUtil.sendMessage(msg);
     }
 
     /**
      * 添加影厅
+     * @param name 影厅名称
+     * @param totalRow 总排数
+     * @param totalCol 总列数
+     * @return 1=成功, 0=失败
      */
-    public static void addFilmHall(){
-        String name = InputUtil.getInputText("请输入影厅名称：");
-        int totalRow = InputUtil.getInputInteger("请输入影厅总排数：",1,100);
-        int totalCol = InputUtil.getInputInteger("请输入影厅总列数：",1,100);
-        FilmHall hall = new FilmHall(IdGenerator.generateId(10),name,totalRow,totalCol);
-        Message<FilmHall> msg = new Message<>("addFilmHall",hall);
+    public static int addFilmHall(String name, int totalRow, int totalCol) {
+        FilmHall hall = new FilmHall(IdGenerator.generateId(10), name, totalRow, totalCol);
+        Message<FilmHall> msg = new Message<>("addFilmHall", hall);
         Integer result = SocketUtil.sendMessage(msg);
-        if(result == null || result == 0){
-            System.out.println("添加失败，请稍后重试");
-        }else{
-            System.out.println("添加成功");
-        }
-
+        return result == null ? 0 : result;
     }
 
     /**
-     * 修改影厅
+     * 修改影厅信息
+     * @param id 影厅编号
+     * @param name 新名称
+     * @param totalRow 新总排数
+     * @param totalCol 新总列数
+     * @return 1=成功, -1=影厅不存在, 0=失败
      */
-    public static void updateFilmHall(){
-        String id = InputUtil.getInputText("请输入影厅编号：");
-        String name = InputUtil.getInputText("请输入修改后影厅名称：");
-        int totalRow = InputUtil.getInputInteger("请输入修改后影厅总排数：",1,100);
-        int totalCol = InputUtil.getInputInteger("请输入修改后影厅总列数：",1,100);
-        FilmHall hall = new FilmHall(id,name,totalRow,totalCol);
-        Message<FilmHall> msg = new Message<>("updateFilmHall",hall);
+    public static int updateFilmHall(String id, String name, int totalRow, int totalCol) {
+        FilmHall hall = new FilmHall(id, name, totalRow, totalCol);
+        Message<FilmHall> msg = new Message<>("updateFilmHall", hall);
         Integer result = SocketUtil.sendMessage(msg);
-        if(result == null || result == 0){
-            System.out.println("修改失败，请稍后重试");
-        } else if (result == 1) {
-            System.out.println("修改成功");
-        }else {
-            System.out.println("未找到与\"" + id +"\"相关的影厅信息");
-        }
+        return result == null ? 0 : result;
     }
 
     /**
      * 删除影厅
+     * @param id 影厅编号
+     * @return 1=成功, -1=影厅不存在, 0=失败
      */
-    public static void deleteFilmHall(){
-        String id = InputUtil.getInputText("请输入影厅编号：");
-        Message<String> msg = new Message<>("deleteFilmHall",id);
+    public static int deleteFilmHall(String id) {
+        Message<String> msg = new Message<>("deleteFilmHall", id);
         Integer result = SocketUtil.sendMessage(msg);
-        if(result == null || result == 0){
-            System.out.println("删除失败，请稍后重试");
-        } else if (result == 1) {
-            System.out.println("删除成功");
-        }else {
-            System.out.println("未找到与\"" + id +"\"相关的影厅信息");
-        }
+        return result == null ? 0 : result;
     }
 
     /**
-     * 查看播放计划
+     * 获取播放计划列表（支持按影片名称搜索）
+     * @param name 影片名称（null 或空表示查询全部）
+     * @return 播放计划列表
      */
-    public static void getFilmPlanList(){
-        System.out.println("============================");
-        System.out.println("1.查看所有播放计划");
-        System.out.println("2.搜索影片的播放计划");
-        System.out.println("3.返回");
-        int index = InputUtil.getInputInteger("请输入菜单编号：",1,3);
-        System.out.println("============================");
-        Message<String> msg;
-        String name = "";
-        if(index == 1){
-            msg = new Message<>("getFilmPlanList",null);
-        } else if (index == 2) {
-            name = InputUtil.getInputText("请输入影片名称：");
-            msg = new Message<>("getFilmPlanList",name);
-        }else return;
-        List<FilmPlan> plans = SocketUtil.sendMessage(msg);
-        if(plans == null || plans.isEmpty()){
-            if(index == 1){
-                System.out.println("当前没有播放计划");
-            }else{
-                System.out.println("未找到与\"" + name + "\"相关的播放计划");
-            }
-        }else {
-            System.out.println("============================");
-            System.out.println("播放计划编号\t\t影片名称\t影片描述\t影厅名称\t开始时间\t\t\t\t结束时间\t\t\t\t余票");
-            plans.forEach(System.out::println);
-        }
+    public static List<FilmPlan> getFilmPlanList(String name) {
+        Message<String> msg = new Message<>("getFilmPlanList", name);
+        return SocketUtil.sendMessage(msg);
     }
 
     /**
      * 添加播放计划
+     * @param filmId 影片编号
+     * @param hallId 影厅编号
+     * @param begin 开始时间
+     * @param end 结束时间
+     * @return 1=成功, -1=时间冲突, -2=影片不存在, -3=影厅不存在, 0=失败
      */
-    public static void addFilmPlan(){
-        Message<String> searchFilmMsg = new Message<>("getFilmList",null);
-        List<Film> films = SocketUtil.sendMessage(searchFilmMsg);
-        if(films == null || films.isEmpty()){
-            System.out.println("当前并未可播放的影片信息");
-        }else{
-            while (true){
-                System.out.println("============================");
-                System.out.println("影片编号\t\t\t影片名称\t导演\t影片描述");
-                films.forEach(System.out::println);
-                String filmId = InputUtil.getInputText("请输入要播放的影片编号：");
-                Optional<Film> opt = films.stream().filter(f -> f.getId().equals(filmId)).findFirst();
-                if(opt.isPresent()){
-                    Film film = opt.get();//选择影片
-                    Message<String> searchFilmHallMsg = new Message<>("getFilmHallList",null);
-                    List<FilmHall> halls = SocketUtil.sendMessage(searchFilmHallMsg);
-                    if(halls == null || halls.isEmpty()){
-                        System.out.println("当前并无可使用的影厅");
-                    }else {
-                        while (true){
-                            System.out.println("============================");
-                            System.out.println("影厅编号\t\t\t影厅名称\t座位数");
-                            halls.forEach(System.out::println);
-                            String filmHallId = InputUtil.getInputText("请输入要播放的影厅编号：");
-                            Optional<FilmHall> optional = halls.stream().filter(f -> f.getId().equals(filmHallId)).findFirst();
-                            if(optional.isPresent()){
-                                FilmHall filmHall = optional.get();
-
-                                Date begin,end;
-                                while(true){
-                                    begin = InputUtil.getInputDate("请输入开始时间：");
-                                    end = InputUtil.getInputDate("请输入结束时间：");
-                                    if(end.before(begin)|| end.equals(begin)){
-                                        System.out.println("播放时间输入有误，请重新输入");
-                                    }else {
-                                        break;
-                                    }
-                                }
-
-                                FilmPlan plan =new FilmPlan(IdGenerator.generateId(10),film,filmHall,begin,end);
-                                Message<FilmPlan> msg = new Message<>("addFilmPlan",plan);
-                                Integer result = SocketUtil.sendMessage(msg);
-                                if(result == null || result == 0){
-                                    System.out.println("添加失败，请稍后重试");
-                                }else if(result == 1){
-                                    System.out.println("添加成功");
-                                }else {
-                                    System.out.println("播放计划时间冲突，请重新制定");
-                                }
-                                break;
-                            }else {
-                                System.out.println("影片编号输入有误请重新输入");
-                            }
-                        }
-                    }
-                    break;
-                }else {
-                    System.out.println("影片编号输入有误请重新输入");
-                }
-            }
-        }
+    public static int addFilmPlan(String filmId, String hallId, Date begin, Date end) {
+        return addFilmPlanInternal(filmId, hallId, begin, end);
     }
 
     /**
-     * 修改播放计划
+     * 内部方法：添加播放计划（需先验证影片和影厅存在）
      */
-    public static void updateFilmPlan(){
-        String filmPlanId = InputUtil.getInputText("请输入播放计划编号：");
-        Date begin,end;
-        while(true){
-            begin = InputUtil.getInputDate("请输入开始时间：");
-            end = InputUtil.getInputDate("请输入结束时间：");
-            if(end.before(begin) || end.equals(begin)){
-                System.out.println("播放时间输入有误，请重新输入");
-            }else {
-                break;
+    private static int addFilmPlanInternal(String filmId, String hallId, Date begin, Date end) {
+        Film film = null;
+        List<Film> films = getFilmList(null);
+        if (films != null) {
+            for (Film f : films) {
+                if (f.getId().equals(filmId)) {
+                    film = f;
+                    break;
+                }
             }
         }
+        if (film == null) return -2;
 
-        FilmPlan plan = new FilmPlan(filmPlanId,null,null,begin,end);
-        Message<FilmPlan> msg = new Message<>("updateFilmPlan",plan);
-        Integer result = SocketUtil.sendMessage(msg);
-        if(result == null || result == 0){
-            System.out.println("修改失败，请稍后重试");
-        }else if(result == 1){
-            System.out.println("修改成功");
-        }else if(result == -1){
-            System.out.println("播放计划时间冲突，请重新制定");
-        } else{
-            System.out.println("未找到与\"" + filmPlanId +"\"相关的播放计划");
+        FilmHall hall = null;
+        List<FilmHall> halls = getFilmHallList();
+        if (halls != null) {
+            for (FilmHall h : halls) {
+                if (h.getId().equals(hallId)) {
+                    hall = h;
+                    break;
+                }
+            }
         }
+        if (hall == null) return -3;
+
+        FilmPlan plan = new FilmPlan(IdGenerator.generateId(10), film, hall, begin, end);
+        Message<FilmPlan> msg = new Message<>("addFilmPlan", plan);
+        Integer result = SocketUtil.sendMessage(msg);
+        return result == null ? 0 : result;
+    }
+
+    /**
+     * 修改播放计划时间
+     * @param filmPlanId 播放计划编号
+     * @param begin 新开始时间
+     * @param end 新结束时间
+     * @return 1=成功, -1=时间冲突, -2=计划不存在, 0=失败
+     */
+    public static int updateFilmPlan(String filmPlanId, Date begin, Date end) {
+        FilmPlan plan = new FilmPlan(filmPlanId, null, null, begin, end);
+        Message<FilmPlan> msg = new Message<>("updateFilmPlan", plan);
+        Integer result = SocketUtil.sendMessage(msg);
+        return result == null ? 0 : result;
     }
 
     /**
      * 删除播放计划
+     * @param filmPlanId 播放计划编号
+     * @return 1=成功, -1=计划不存在, 0=失败
      */
-    public static void deleteFilmPlan(){
-        String filmPlanId = InputUtil.getInputText("请输入播放计划编号：");
-        Message<String> msg = new Message<>("deleteFilmPlan",filmPlanId);
+    public static int deleteFilmPlan(String filmPlanId) {
+        Message<String> msg = new Message<>("deleteFilmPlan", filmPlanId);
         Integer result = SocketUtil.sendMessage(msg);
-        if(result == null || result == 0){
-            System.out.println("删除失败，请稍后重试");
-        } else if (result == 1) {
-            System.out.println("删除成功");
-        }else {
-            System.out.println("未找到与\"" + filmPlanId +"\"相关的播放计划");
-        }
+        return result == null ? 0 : result;
     }
 
     /**
-     * 查看用户
+     * 获取所有用户列表（管理员用）
+     * @return 用户列表
      */
-    public static void getUserList(){
-        Message<String> msg = new Message<>("getUserList",null);
-        List<User> users = SocketUtil.sendMessage(msg);
-        if(users == null || users.isEmpty()){
-            System.out.println("用户列表获取失败");
-        }else {
-            System.out.println("账号\t\t角色\t状态");
-            users.forEach(System.out::println);
-        }
-
+    public static List<User> getUserList() {
+        Message<String> msg = new Message<>("getUserList", null);
+        return SocketUtil.sendMessage(msg);
     }
 
     /**
-     * 冻结用户
+     * 冻结用户（管理员）
+     * @param username 用户名
+     * @return 1=成功, -1=用户不存在, -2=已冻结, 0=失败
      */
-    public static void frozenUser(){
-        String userName = InputUtil.getInputText("请输入要冻结的用户名称：");
-        Message<String> msg = new Message<>("frozenUser",userName);
+    public static int frozenUser(String username) {
+        Message<String> msg = new Message<>("frozenUser", username);
         Integer result = SocketUtil.sendMessage(msg);
-        if(result == null || result == 0){
-            System.out.println("冻结失败，请稍后重试");
-        } else if (result == 1) {
-            System.out.println("冻结成功");
-        }else if(result == -1){
-            System.out.println("未找到与\"" + userName +"\"相关的影用户信息");
-        } else{
-            System.out.println("账号\"" +  userName +"\"已被冻结");
-        }
+        return result == null ? 0 : result;
     }
 
     /**
-     * 解冻用户
+     * 处理解冻申请（管理员）
+     * @param applyId 申请编号
+     * @param approve 1=同意, 2=驳回
+     * @return 1=成功, -1=申请已处理, -2=申请不存在, 0=失败
      */
-    public static void unfrozenUser(){
-        Message<String> msg = new Message<>("getUnfrozenApplyList",null);
-        List<UnfrozenApply> applies = SocketUtil.sendMessage(msg);
-        if(applies == null || applies.isEmpty()){
-            System.out.println("当前暂无解冻申请");
-        }else {
-            System.out.println("编号\t账号\t\t原因\t状态");
-            applies.forEach(System.out::println);
-            String id = InputUtil.getInputText("解冻申请编号：");
-            int number = InputUtil.getInputInteger("是否同意该条申请\n1.同意\n2.驳回\n",1,2);
-            Map<String,Object> map = new HashMap<>();
-            map.put("id",id);
-            map.put("number",number);
-            Message<Map<String,Object>> msg2 = new Message<>("unfrozenUser",map);
-            Integer result = SocketUtil.sendMessage(msg2);
-            if(result == null || result == 0){
-                System.out.println("解冻失败，请稍后重试");
-            }else if(result == 1){
-                System.out.println("解冻成功");
-            }else if(result == -1){
-                System.out.println("该申请已处理");
-            }else {
-                System.out.println("未找到与\"" + id +"\"相关的申请信息");
-            }
-        }
+    public static int unfrozenUser(String applyId, int approve) {
+        Map<String, Object> map = new HashMap<>();
+        map.put("id", applyId);
+        map.put("number", approve);
+        Message<Map<String, Object>> msg = new Message<>("unfrozenUser", map);
+        Integer result = SocketUtil.sendMessage(msg);
+        return result == null ? 0 : result;
     }
 
     /**
-     * 查看解冻申请
+     * 获取解冻申请列表（管理员用）
+     * @return 解冻申请列表
      */
-    public static void getUnfrozenApplyList(){
-        Message<String> msg = new Message<>("getUnfrozenApplyList",null);
-        List<UnfrozenApply> applies = SocketUtil.sendMessage(msg);
-        if(applies == null || applies.isEmpty()){
-            System.out.println("当前暂无解冻申请");
-        }else {
-            System.out.println("编号\t\t\t账号\t原因\t\t状态");
-            applies.forEach(System.out::println);
-        }
+    public static List<UnfrozenApply> getUnfrozenApplyList() {
+        Message<String> msg = new Message<>("getUnfrozenApplyList", null);
+        return SocketUtil.sendMessage(msg);
     }
 }

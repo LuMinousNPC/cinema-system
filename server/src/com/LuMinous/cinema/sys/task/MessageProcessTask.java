@@ -385,13 +385,14 @@ public class MessageProcessTask implements Runnable{
             SocketUtil.sendBack(client,-2);
         }else{
             FilmPlan remove = plans.remove(index);//将原来计划移除
+            // 先设置 filmHall，否则检测时间冲突时会报空指针异常
+            plan.setFilm(remove.getFilm());
+            plan.setFilmHall(remove.getFilmHall());
             //检测时间冲突
             boolean conflict = plans.stream().anyMatch(fp -> DateUtil.isConflictPlan(plan, fp));
             if(conflict){
                 SocketUtil.sendBack(client,-1);
             }else {
-                plan.setFilm(remove.getFilm());
-                plan.setFilmHall(remove.getFilmHall());
                 plans.add(plan);
                 boolean success = FileUtil.saveData(plans,FileUtil.FILM_PLAN_FILE);
                 SocketUtil.sendBack(client,success?1:0);
